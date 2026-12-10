@@ -41,7 +41,7 @@ use Psr\Http\Message\StreamFactoryInterface;
  */
 final class Client
 {
-    public const VERSION = '0.1.0'; // x-release-please-version
+    public const VERSION = '1.0.0'; // x-release-please-version
     public const DEFAULT_BASE_URL = 'https://api.isent.dev/v1';
 
     public readonly Emails $emails;
