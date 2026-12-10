@@ -1,0 +1,7 @@
+vendor/
+build/
+.phpunit.result.cache
+.php-cs-fixer.cache
+prism.log
+scripts/prism/node_modules/
+.DS_Store
