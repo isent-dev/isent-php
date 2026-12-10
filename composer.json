@@ -3,7 +3,18 @@
     "description": "The official PHP SDK for the isent email API: send email, manage domains, contacts and broadcasts, verify webhooks. With Laravel and Symfony Mailer transports.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["isent", "email", "transactional email", "api", "sdk", "webhooks", "laravel", "symfony", "mailer", "psr-18"],
+    "keywords": [
+        "isent",
+        "email",
+        "transactional email",
+        "api",
+        "sdk",
+        "webhooks",
+        "laravel",
+        "symfony",
+        "mailer",
+        "psr-18"
+    ],
     "homepage": "https://isent.dev",
     "authors": [
         {
