@@ -1,0 +1,8 @@
+/.github export-ignore
+/openapi export-ignore
+/scripts export-ignore
+/tests export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
+/.release-please-manifest.json export-ignore
+/release-please-config.json export-ignore

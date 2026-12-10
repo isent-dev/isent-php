@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON((github.event.repository.visibility == 'public' || github.event_name == 'workflow_dispatch') && '["8.2", "8.4"]' || '["8.2"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: pcov
+          tools: composer:v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: scripts/prism/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: php-${{ matrix.php }}-${{ hashFiles('composer.json') }}
+          restore-keys: php-${{ matrix.php }}-
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress --prefer-dist
+      - name: Lint (composer validate, php-cs-fixer --dry-run, PHPStan level max)
+        run: composer lint
+      - name: Validate locked PHP consumer smoke manifest
+        run: composer validate --strict --working-dir=scripts/release/php-smoke
+      - name: Unit tests (with coverage)
+        run: composer test:coverage
+      - name: Contract tests (Prism)
+        run: |
+          (cd scripts/prism && bun install --frozen-lockfile --ignore-scripts)
+          scripts/prism/node_modules/.bin/prism mock -h 127.0.0.1 -p 4010 openapi/isent.openapi.json > prism.log 2>&1 &
+          for _ in $(seq 1 90); do grep -q "Prism is listening" prism.log && break; sleep 1; done
+          grep -q "Prism is listening" prism.log || { cat prism.log; exit 1; }
+          ISENT_CONTRACT_URL=http://127.0.0.1:4010 composer test:contract

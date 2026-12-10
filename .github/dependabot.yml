@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      all:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "phpunit/phpunit"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "symfony/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "orchestra/testbench"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: composer
+    directory: "/scripts/release/php-smoke"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: bun
+    directory: "/scripts/prism"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      all:
+        patterns: ["*"]
