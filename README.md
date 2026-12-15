@@ -257,18 +257,23 @@ $isent->emails->send([
     'from' => 'Acme <billing@mail.acme.com>',
     'to' => ['amira@example.com'],
     'subject' => 'Your invoice',
-    'html' => '<p>Attached.</p>',
+    'html' => '<img src="cid:logo" alt="Acme"><p>Attached.</p>',
     'attachments' => [
         ['path' => '/srv/invoices/1042.pdf'],                        // filename from the path
         ['url' => 'https://files.acme.com/terms.pdf'],               // downloaded within the call's timeout
         ['filename' => 'report.csv', 'content' => fopen('php://temp', 'r+')], // a stream
         ['filename' => 'hello.txt', 'content' => base64_encode('Hello')],    // already base64
         Attachment::fromContent($pdfBytes, 'receipt.pdf', 'application/pdf'),
-        Attachment::fromPath('/srv/logo.png', 'logo.png'),
+        Attachment::fromPath('/srv/logo.png', 'logo.png', contentId: 'logo'),
         Attachment::fromStream($psr7Stream, 'export.zip'),
     ],
 ]);
 ```
+
+To display an attachment inline, pass `contentId` to any attachment factory or use `'content_id' => 'logo'`
+in an attachment array. Use a bare ID of 1–78 characters, unique within the message, with an optional
+`@domain` suffix. Only the HTML reference includes `cid:`. Omit angle brackets from the ID. Sent attachment
+metadata exposes `contentId` alongside `contentType`. Batch sends do not accept attachments.
 
 A file that cannot be read, a failed download or a missing filename throws `InvalidAttachmentException`
 (`invalid_attachment`) before anything is sent. A `url` must be `http` or `https`; the SDK follows up to 10 redirects
@@ -376,6 +381,9 @@ leaves out comes from `services.isent`):
     'webhook_secret' => env('ISENT_WEBHOOK_SECRET'),
 ],
 ```
+
+For Symfony and Laravel, reference the explicit Content-ID of an inline MIME part in your HTML. For example,
+use `$part->asInline()->setContentId('logo@example.com')` with `<img src="cid:logo@example.com">`.
 
 Mailable tags and metadata become isent tags; attachments, CC, BCC, reply-to and custom headers are sent as well.
 

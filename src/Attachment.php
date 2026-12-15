@@ -23,6 +23,7 @@ use Psr\Http\Message\StreamInterface;
  *     ]
  *
  * In an array, `['path' => ...]` and `['url' => ...]` work too, and `['content' => ...]` is sent as is (base64).
+ * For an inline file set `contentId` (`content_id` in arrays) to a bare ID, such as `logo`, and use `cid:logo` in HTML.
  * A file that cannot be read or downloaded is an InvalidAttachmentException (`invalid_attachment`); a download
  * slower than the call's timeout is a NetworkException (`timeout`).
  */
@@ -48,11 +49,12 @@ final class Attachment
         private readonly mixed $source,
         public readonly ?string $filename,
         public readonly ?string $contentType,
+        public readonly ?string $contentId = null,
         private readonly bool $urlDerivedFilename = false,
     ) {}
 
     /**
-     * @return array{kind: string, source: string, filename: ?string, contentType: ?string}
+     * @return array{kind: string, source: string, filename: ?string, contentType: ?string, contentId: ?string}
      */
     public function __debugInfo(): array
     {
@@ -70,6 +72,7 @@ final class Attachment
             'source' => $source,
             'filename' => $this->urlDerivedFilename ? '[from-url]' : $this->filename,
             'contentType' => $this->contentType,
+            'contentId' => $this->contentId,
         ];
     }
 
@@ -77,25 +80,25 @@ final class Attachment
      * A file on disk. The filename defaults to the file's name; the API sets the MIME type from its extension when
      * `$contentType` is left out.
      */
-    public static function fromPath(string $path, ?string $filename = null, ?string $contentType = null): self
+    public static function fromPath(string $path, ?string $filename = null, ?string $contentType = null, ?string $contentId = null): self
     {
-        return new self(self::PATH, $path, $filename ?? basename($path), $contentType);
+        return new self(self::PATH, $path, $filename ?? basename($path), $contentType, $contentId);
     }
 
     /**
      * Raw bytes, such as a PDF you generated.
      */
-    public static function fromContent(string $bytes, string $filename, ?string $contentType = null): self
+    public static function fromContent(string $bytes, string $filename, ?string $contentType = null, ?string $contentId = null): self
     {
-        return new self(self::BYTES, $bytes, $filename, $contentType);
+        return new self(self::BYTES, $bytes, $filename, $contentType, $contentId);
     }
 
     /**
      * Content that is already base64-encoded.
      */
-    public static function fromBase64(string $base64, string $filename, ?string $contentType = null): self
+    public static function fromBase64(string $base64, string $filename, ?string $contentType = null, ?string $contentId = null): self
     {
-        return new self(self::BASE64, $base64, $filename, $contentType);
+        return new self(self::BASE64, $base64, $filename, $contentType, $contentId);
     }
 
     /**
@@ -104,7 +107,7 @@ final class Attachment
      *
      * @param resource|StreamInterface $stream
      */
-    public static function fromStream(mixed $stream, ?string $filename = null, ?string $contentType = null): self
+    public static function fromStream(mixed $stream, ?string $filename = null, ?string $contentType = null, ?string $contentId = null): self
     {
         if (!$stream instanceof StreamInterface && !\is_resource($stream)) {
             throw new InvalidAttachmentException(\sprintf('An attachment stream must be a resource or a PSR-7 stream, %s given.', get_debug_type($stream)));
@@ -114,14 +117,14 @@ final class Attachment
             $filename = basename($uri);
         }
 
-        return new self(self::STREAM, $stream, $filename, $contentType);
+        return new self(self::STREAM, $stream, $filename, $contentType, $contentId);
     }
 
     /**
      * A file downloaded when the email is sent (with the client's HTTP client and the call's timeout). The filename
      * defaults to the URL's last path segment and the MIME type to the response's content-type.
      */
-    public static function fromUrl(string $url, ?string $filename = null, ?string $contentType = null): self
+    public static function fromUrl(string $url, ?string $filename = null, ?string $contentType = null, ?string $contentId = null): self
     {
         $parts = parse_url($url);
         if (
@@ -139,11 +142,11 @@ final class Attachment
             $urlDerived = $filename !== null;
         }
 
-        return new self(self::URL, $url, $filename, $contentType, $urlDerived);
+        return new self(self::URL, $url, $filename, $contentType, $contentId, $urlDerived);
     }
 
     /**
-     * Turns the `attachments` of send params into the API's shape (`filename`, base64 `content`, `content_type`).
+     * Turns the `attachments` of send params into the API's shape (`filename`, base64 `content`, `content_type`, `content_id`).
      *
      * @internal
      *
@@ -170,7 +173,7 @@ final class Attachment
     /**
      * @internal
      *
-     * @return array{filename: string, content: string, content_type?: string}
+     * @return array{filename: string, content: string, content_type?: string, content_id?: string}
      */
     public function encode(Http $http, float $timeout): array
     {
@@ -204,6 +207,9 @@ final class Attachment
         if ($contentType !== null && $contentType !== '') {
             $out['content_type'] = $contentType;
         }
+        if ($this->contentId !== null) {
+            $out['content_id'] = $this->contentId;
+        }
 
         return $out;
     }
@@ -221,15 +227,16 @@ final class Attachment
         }
         $filename = self::stringOrNull($attachment, 'filename');
         $contentType = self::stringOrNull($attachment, 'content_type');
+        $contentId = self::stringOrNull($attachment, 'content_id');
         if (isset($attachment['path'])) {
-            return self::fromPath(self::stringOrNull($attachment, 'path') ?? '', $filename, $contentType);
+            return self::fromPath(self::stringOrNull($attachment, 'path') ?? '', $filename, $contentType, $contentId);
         }
         if (isset($attachment['url'])) {
-            return self::fromUrl(self::stringOrNull($attachment, 'url') ?? '', $filename, $contentType);
+            return self::fromUrl(self::stringOrNull($attachment, 'url') ?? '', $filename, $contentType, $contentId);
         }
         $content = $attachment['content'] ?? null;
         if ($content instanceof StreamInterface || \is_resource($content)) {
-            return self::fromStream($content, $filename, $contentType);
+            return self::fromStream($content, $filename, $contentType, $contentId);
         }
         if (!\is_string($content)) {
             throw new InvalidAttachmentException('An attachment needs content (base64), path or url.');

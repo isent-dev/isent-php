@@ -17,6 +17,8 @@ final class EmailAttachment extends Model
         public readonly string $contentType,
         /** Bytes. */
         public readonly int $size,
+        /** The bare Content-ID for inline attachments. */
+        public readonly ?string $contentId = null,
     ) {}
 
     /**
@@ -30,6 +32,7 @@ final class EmailAttachment extends Model
             filename: $d->string('filename'),
             contentType: $d->string('contentType'),
             size: $d->int('size'),
+            contentId: $d->nullableString('content_id'),
         ), $data);
     }
 }

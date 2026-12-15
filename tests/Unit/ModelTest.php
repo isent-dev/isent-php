@@ -36,6 +36,18 @@ final class ModelTest extends TestCase
         self::assertSame('2026-01-02T03:04:05.000Z', $email->events[0]->occurredAt);
     }
 
+    public function testSentAttachmentMetadataKeepsMimeTypeWithOrWithoutContentId(): void
+    {
+        $data = ['filename' => 'logo.png', 'contentType' => 'image/png', 'size' => 42];
+        self::assertNull((new EmailAttachment('logo.png', 'image/png', 42))->contentId);
+        self::assertNull(EmailAttachment::fromArray($data)->contentId);
+
+        $inline = EmailAttachment::fromArray($data + ['content_id' => 'logo@example.com']);
+        self::assertSame('image/png', $inline->contentType);
+        self::assertSame('logo@example.com', $inline->contentId);
+        self::assertSame($data + ['content_id' => 'logo@example.com'], $inline->toArray());
+    }
+
     public function testFreeFormMapsKeepTheirKeys(): void
     {
         $contact = Contact::fromArray(['properties' => ['plan_tier' => 'pro', 'signupSource' => 'ads', 'n' => null]] + self::sample('Contact'));
