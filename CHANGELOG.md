@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/isent-dev/isent-php/compare/v1.0.0...v1.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **events:** Expose partial automation acceptance ([369eb6c](https://github.com/isent-dev/isent-php/commit/369eb6c6c550faeacebe1cf87a70ad8646de132a))
+* **events:** Expose partial automation acceptance ([59e5613](https://github.com/isent-dev/isent-php/commit/59e5613ea56c4df7fe3fa2501d002c9eb96fe7ad))
+
 ## [1.0.0](https://github.com/isent-dev/isent-php/compare/v0.1.0...v1.0.0) (2026-12-10)
 
 
