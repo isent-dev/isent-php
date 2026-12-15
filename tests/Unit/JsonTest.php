@@ -26,6 +26,18 @@ final class JsonTest extends TestCase
         return (string) $this->http->last()->getBody();
     }
 
+    public function testPartialEventAcceptancePreservesStartedRuns(): void
+    {
+        $data = self::sample('EventAccepted');
+        $data['runs'] = [self::sample('AutomationRun')];
+        $data['limit_reached'] = true;
+        $client = $this->client(self::json(202, $data));
+        $event = $client->events->send(['event' => 'order.paid', 'contact_id' => 'con_1']);
+
+        self::assertTrue($event->limitReached);
+        self::assertCount(1, $event->runs);
+    }
+
     public function testMapsWithListKeysAreObjects(): void
     {
         $client = $this->client(self::json(202, self::sample('EventAccepted')));

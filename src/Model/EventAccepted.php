@@ -19,6 +19,8 @@ final class EventAccepted extends Model
         public readonly string $contactId,
         /** The automation runs this event started. */
         public readonly array $runs,
+        /** True when the monthly allowance blocked additional matching runs. */
+        public readonly ?bool $limitReached = null,
     ) {}
 
     /**
@@ -33,6 +35,7 @@ final class EventAccepted extends Model
             event: $d->string('event'),
             contactId: $d->string('contact_id'),
             runs: $d->list('runs', AutomationRun::class),
+            limitReached: $d->nullableBool('limit_reached'),
         ), $data);
     }
 }
