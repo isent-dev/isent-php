@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 final class SpecCoverageTest extends TestCase
 {
     /** Schemas that are not a model class of their own. */
-    private const NOT_MODELS = ['ApiError', 'WebhookEvent', 'SendEmailRequest'];
+    private const NOT_MODELS = ['ApiError', 'WebhookEvent', 'SendEmailRequest', 'AttachmentDownload'];
 
     /** Request fields the spec lists that the SDK refuses before sending, because the API rejects them. */
     private const NOT_ACCEPTED = ['emails.batch' => ['attachments', 'filename', 'content', 'content_type', 'scheduled_at']];
@@ -190,7 +190,13 @@ final class SpecCoverageTest extends TestCase
     private static function ownEnumValues(array $schema): array
     {
         $schema = Spec::resolve($schema);
-        $values = array_map(Spec::str(...), Spec::list($schema['enum'] ?? []));
+        // Nullable enums include JSON null alongside their named values.
+        $values = [];
+        foreach (Spec::list($schema['enum'] ?? []) as $value) {
+            if ($value !== null) {
+                $values[] = Spec::str($value);
+            }
+        }
         if (isset($schema['items'])) {
             $values = [...$values, ...self::ownEnumValues(Spec::arr($schema['items']))];
         }

@@ -9,6 +9,7 @@ use Isent\Internal\Body;
 use Isent\Model\Collection;
 use Isent\Model\Email;
 use Isent\Model\EmailDetail;
+use Isent\Model\SandboxEmail;
 use Isent\Model\SendBatchResponse;
 use Isent\Model\SendEmailResponse;
 use Psr\Http\Message\StreamInterface;
@@ -70,6 +71,28 @@ final class Emails extends ApiResource
         $body = Body::prepare(Attachment::encodeAll(self::recipients($params), $this->http, $this->timeout($options)), self::OBJECTS);
 
         return $this->model(SendEmailResponse::class, 'POST', '/emails', [], $body, true, $options);
+    }
+
+    /**
+     * Simulates an email and returns its preview and sample event without delivering it. Include html or text.
+     * `POST /sandbox/emails`
+     *
+     * @param array{
+     *     from: string,
+     *     to: string|list<string>,
+     *     subject: string,
+     *     event: 'email.delivered'|'email.bounced'|'email.complained'|'email.received',
+     *     html?: string,
+     *     text?: string,
+     *     variables?: array<string, string>,
+     * } $params
+     * @param RequestOptions $options
+     */
+    public function simulate(array $params, array $options = []): SandboxEmail
+    {
+        $body = Body::prepare(self::recipients($params), ['variables']);
+
+        return $this->model(SandboxEmail::class, 'POST', '/sandbox/emails', [], $body, false, $options);
     }
 
     /**

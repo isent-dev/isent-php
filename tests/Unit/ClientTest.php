@@ -51,6 +51,8 @@ final class ClientTest extends TestCase
         $client = new Client('is_test_key');
 
         self::assertInstanceOf(Resource\Emails::class, $client->emails);
+        self::assertInstanceOf(Resource\ReceivedEmails::class, $client->receivedEmails);
+        self::assertInstanceOf(Resource\ReceivedEmailAttachments::class, $client->receivedEmails->attachments);
         self::assertInstanceOf(Resource\Domains::class, $client->domains);
         self::assertInstanceOf(Resource\ApiKeys::class, $client->apiKeys);
         self::assertInstanceOf(Resource\Contacts::class, $client->contacts);

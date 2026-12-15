@@ -51,6 +51,16 @@ final class PaginationTest extends TestCase
         self::assertSame(['search=acme&after=ct_1', 'search=acme&after=ct_9'], array_map(static fn($r) => $r->getUri()->getQuery(), $this->http->requests));
     }
 
+    public function testReceivedEmailsKeepRecipientAcrossPages(): void
+    {
+        $client = $this->client(self::page('ReceivedEmail', ['em_1'], true), self::page('ReceivedEmail', ['em_2'], false));
+
+        $items = iterator_to_array($client->receivedEmails->iterate(['recipient' => 'help@example.com']), false);
+
+        self::assertSame(['em_1', 'em_2'], array_column($items, 'id'));
+        self::assertSame('recipient=help%40example.com&after=em_1', $this->http->last()->getUri()->getQuery());
+    }
+
     public function testIsLazy(): void
     {
         $client = $this->client(self::page('Broadcast', ['bc_1', 'bc_2'], true));

@@ -109,6 +109,22 @@ final class Data
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function stringMap(string $key): array
+    {
+        $out = [];
+        foreach ($this->map($key) as $name => $value) {
+            if (!\is_string($value)) {
+                throw $this->invalid($key, 'an object with string values');
+            }
+            $out[$name] = $value;
+        }
+
+        return $out;
+    }
+
+    /**
      * A free-form map, as plain PHP arrays (its keys as sent).
      *
      * @return array<string, mixed>
