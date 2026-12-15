@@ -19,6 +19,7 @@ use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\Dsn;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\RawMessage;
 
 final class SymfonyMailerTest extends TestCase
@@ -65,6 +66,24 @@ final class SymfonyMailerTest extends TestCase
             'attachments' => [['filename' => 'hello.txt', 'content' => base64_encode('hello'), 'content_type' => 'text/plain']],
         ], $this->http->lastBody());
         self::assertSame('isent+api://default', (string) $transport);
+    }
+
+    public function testOnlyExplicitInlineContentIdsAreForwarded(): void
+    {
+        $transport = new IsentApiTransport($this->client());
+        $inline = (new DataPart('image', 'logo.png', 'image/png'))->asInline()->setContentId('logo@example.com');
+        $ordinary = (new DataPart('file', 'file.txt', 'text/plain'))->setContentId('file@example.com');
+        $unnamed = (new DataPart('other', 'other.png', 'image/png'))->asInline();
+        $email = self::email()
+            ->html('<img src="cid:logo@example.com">')
+            ->addPart($inline)
+            ->addPart($ordinary)
+            ->addPart($unnamed);
+
+        $payload = $transport->payload($email, Envelope::create($email));
+
+        self::assertSame(['logo@example.com'], array_column($payload['attachments'] ?? [], 'content_id'));
+        self::assertFalse($unnamed->hasContentId());
     }
 
     public function testReservedHeadersAreStripped(): void

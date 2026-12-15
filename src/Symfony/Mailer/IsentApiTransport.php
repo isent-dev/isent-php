@@ -31,8 +31,8 @@ use Symfony\Component\Mime\MessageConverter;
  * move to `to`, or else the first Bcc recipient does (the others stay hidden). `from` is the envelope's sender, as in
  * Symfony's API transports, with the From header's display name when the address is the same.
  *
- * Mapping otherwise: Reply-To, Subject, the text and HTML bodies, attachments (inline parts are sent as
- * attachments), other headers as custom headers, and Symfony's MetadataHeader (`key: value`) and TagHeader (`name`,
+ * Mapping otherwise: Reply-To, Subject, the text and HTML bodies, attachments (including explicit inline
+ * Content-IDs), other headers as custom headers, and Symfony's MetadataHeader (`key: value`) and TagHeader (`name`,
  * sent with the value "true") as isent tags. The API's email id becomes the SentMessage's message id.
  */
 final class IsentApiTransport extends AbstractTransport
@@ -90,7 +90,7 @@ final class IsentApiTransport extends AbstractTransport
     /**
      * The emails.send parameters for a message.
      *
-     * @return array{from: string, to: list<string>, cc?: list<string>, bcc?: list<string>, reply_to?: list<string>, subject?: string, html?: string, text?: string, tags?: list<array{name: string, value: string}>, headers?: array<string, string>, attachments?: list<array{filename: string, content: string, content_type: string}>}
+     * @return array{from: string, to: list<string>, cc?: list<string>, bcc?: list<string>, reply_to?: list<string>, subject?: string, html?: string, text?: string, tags?: list<array{name: string, value: string}>, headers?: array<string, string>, attachments?: list<array{filename: string, content: string, content_type: string, content_id?: string}>}
      */
     public function payload(Email $email, Envelope $envelope): array
     {
@@ -163,11 +163,16 @@ final class IsentApiTransport extends AbstractTransport
 
         $attachments = [];
         foreach ($email->getAttachments() as $part) {
-            $attachments[] = [
+            $attachment = [
                 'filename' => $part->getFilename() ?? 'attachment',
                 'content' => base64_encode($part->getBody()),
                 'content_type' => $part->getContentType(),
             ];
+            // getContentId() would generate a new ID when none was set.
+            if ($part->getDisposition() === 'inline' && $part->hasContentId()) {
+                $attachment['content_id'] = $part->getContentId();
+            }
+            $attachments[] = $attachment;
         }
         if ($attachments !== []) {
             $payload['attachments'] = $attachments;

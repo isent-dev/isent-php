@@ -23,7 +23,7 @@ final class SpecCoverageTest extends TestCase
     private const NOT_MODELS = ['ApiError', 'WebhookEvent', 'SendEmailRequest', 'AttachmentDownload'];
 
     /** Request fields the spec lists that the SDK refuses before sending, because the API rejects them. */
-    private const NOT_ACCEPTED = ['emails.batch' => ['attachments', 'filename', 'content', 'content_type', 'scheduled_at']];
+    private const NOT_ACCEPTED = ['emails.batch' => ['attachments', 'filename', 'content', 'content_type', 'content_id', 'scheduled_at']];
 
 
     /**

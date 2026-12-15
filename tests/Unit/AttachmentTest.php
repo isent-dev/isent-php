@@ -79,6 +79,48 @@ final class AttachmentTest extends TestCase
         ], $sent);
     }
 
+    public function testInlineContentIdsAreForwardedForFilesBytesStreamsAndBase64(): void
+    {
+        $sent = $this->send([
+            Attachment::fromContent('A', 'logo.png', 'image/png', 'logo@example.com'),
+            Attachment::fromBase64('Qg==', 'banner.png', contentId: 'banner'),
+            Attachment::fromPath($this->file, contentId: 'local'),
+            Attachment::fromStream(Stream::create('C'), 'stream.txt', contentId: 'stream'),
+            ['filename' => 'raw.txt', 'content' => 'RA==', 'content_id' => 'raw'],
+            ['path' => $this->file, 'content_id' => 'path'],
+            ['filename' => 'stream2.txt', 'content' => Stream::create('E'), 'content_id' => 'other'],
+            Attachment::fromContent('F', 'ordinary.txt'),
+        ]);
+
+        self::assertSame(['logo@example.com', 'banner', 'local', 'stream', 'raw', 'path', 'other'], array_column($sent, 'content_id'));
+        self::assertSame(['filename' => 'logo.png', 'content' => 'QQ==', 'content_type' => 'image/png', 'content_id' => 'logo@example.com'], $sent[0]);
+        self::assertArrayNotHasKey('content_id', $sent[7]);
+    }
+
+    public function testInlineUrlKeepsContentIdAndMimeType(): void
+    {
+        $client = $this->client(
+            new Response(200, ['content-type' => 'image/png'], 'A'),
+            new Response(200, ['content-type' => 'image/png'], 'B'),
+            self::json(200, ['id' => 'em_1']),
+        );
+        $client->emails->send(self::EMAIL + [
+            'html' => '<img src="cid:logo"><img src="cid:banner">',
+            'attachments' => [
+                Attachment::fromUrl('https://files.example.com/logo.png', contentId: 'logo'),
+                ['url' => 'https://files.example.com/banner.png', 'content_id' => 'banner'],
+            ],
+        ]);
+
+        $body = $this->http->lastBody();
+        self::assertIsArray($body);
+        self::assertSame('<img src="cid:logo"><img src="cid:banner">', $body['html']);
+        self::assertSame([
+            ['filename' => 'logo.png', 'content' => 'QQ==', 'content_type' => 'image/png', 'content_id' => 'logo'],
+            ['filename' => 'banner.png', 'content' => 'Qg==', 'content_type' => 'image/png', 'content_id' => 'banner'],
+        ], $body['attachments']);
+    }
+
     public function testAFileStreamNamesItself(): void
     {
         $stream = fopen($this->file, 'rb');
@@ -115,6 +157,7 @@ final class AttachmentTest extends TestCase
     public static function notInABatch(): iterable
     {
         yield 'an attachment' => [['attachments' => [Attachment::fromUrl('https://files.test/a.pdf')]], 'Email 1: attachments is not supported in a batch'];
+        yield 'an inline attachment' => [['attachments' => [Attachment::fromContent('A', 'logo.png', contentId: 'logo')]], 'Email 1: attachments'];
         yield 'an attachment array' => [['attachments' => [['url' => 'https://files.test/a.pdf']]], 'Email 1: attachments'];
         yield 'scheduling' => [['scheduled_at' => 'in 1 hour'], 'Email 1: scheduled_at is not supported in a batch'];
     }
@@ -157,6 +200,7 @@ final class AttachmentTest extends TestCase
         yield 'no filename' => [static fn() => ['content' => 'aGk='], 'needs a filename'];
         yield 'stream without a name' => [static fn() => Attachment::fromStream(Stream::create('x')), 'needs a filename'];
         yield 'scalar' => [static fn() => 'file.pdf', 'must be an array or an Isent\Attachment'];
+        yield 'bad content id type' => [static fn() => ['filename' => 'a.txt', 'content' => 'QQ==', 'content_id' => 42], "The attachment's content_id must be a string"];
         yield 'bad field' => [static fn() => ['path' => 42], "The attachment's path must be a string"];
         yield 'closed stream' => [static function () {
             $stream = fopen('php://memory', 'r');

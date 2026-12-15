@@ -30,7 +30,7 @@ use Psr\Http\Message\StreamInterface;
  *     text?: string,
  *     tags?: list<array{name: string, value: string}>,
  *     headers?: array<string, string>,
- *     attachments?: list<Attachment|array{filename?: string, content?: string|resource|StreamInterface, content_type?: string, path?: string, url?: string}>,
+ *     attachments?: list<Attachment|array{filename?: string, content?: string|resource|StreamInterface, content_type?: string, content_id?: string, path?: string, url?: string}>,
  *     scheduled_at?: string|\DateTimeInterface,
  *     template?: array{id: string, variables?: array<string, string|int|float|bool|null>},
  * }
