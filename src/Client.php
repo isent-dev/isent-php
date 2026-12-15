@@ -16,6 +16,7 @@ use Isent\Resource\Contacts;
 use Isent\Resource\Domains;
 use Isent\Resource\Emails;
 use Isent\Resource\Events;
+use Isent\Resource\ReceivedEmails;
 use Isent\Resource\Segments;
 use Isent\Resource\Suppressions;
 use Isent\Resource\Templates;
@@ -45,6 +46,7 @@ final class Client
     public const DEFAULT_BASE_URL = 'https://api.isent.dev/v1';
 
     public readonly Emails $emails;
+    public readonly ReceivedEmails $receivedEmails;
     public readonly Domains $domains;
     public readonly ApiKeys $apiKeys;
     public readonly Contacts $contacts;
@@ -119,6 +121,7 @@ final class Client
         );
         $this->http = $http;
         $this->emails = new Emails($http);
+        $this->receivedEmails = new ReceivedEmails($http);
         $this->domains = new Domains($http);
         $this->apiKeys = new ApiKeys($http);
         $this->contacts = new Contacts($http);

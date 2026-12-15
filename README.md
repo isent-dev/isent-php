@@ -74,7 +74,7 @@ other client, set the timeout on the client itself.
 
 ### Resources
 
-`emails`, `domains`, `apiKeys`, `contacts` (with `contacts->topics`), `segments` (with `segments->contacts`),
+`emails`, `receivedEmails` (with `receivedEmails->attachments`), `domains`, `apiKeys`, `contacts` (with `contacts->topics`), `segments` (with `segments->contacts`),
 `topics`, `broadcasts`, `templates`, `events`, `webhooks` (with `webhooks->deliveries`) and `suppressions`. Method
 names follow the API reference: `list`, `create`, `get`, `update`, `delete` and actions such as `emails->cancel`,
 `domains->verify`, `broadcasts->send`, `templates->publish` and `webhooks->rotateSecret`.
@@ -93,7 +93,7 @@ $isent->segments->contacts->add('seg_...', ['contact_ids' => [$contact->id]]);
 $isent->events->send(['event' => 'signed_up', 'contact_id' => $contact->id]);
 ```
 
-Results are readonly objects with camelCase properties. `toArray()` returns the API's JSON as PHP arrays (where `{}`
+JSON results are readonly objects with camelCase properties. `toArray()` returns the API's JSON as PHP arrays (where `{}`
 and `[]` are both `[]`), and `json_encode($result)` gives back the API's JSON exactly. Maps that hold your own data
 (`properties`, `headers`, `template.variables`, `filter`, `payload`, event `data`) stay plain arrays with their keys
 untouched. Big integers are kept as digit strings, never rounded.
@@ -103,6 +103,39 @@ In requests, every value the API types as an object is sent as a JSON object, ev
 inside your maps a PHP list is a JSON array (pass a `stdClass` or `ArrayObject` for an object there). Strings must be
 UTF-8: anything else throws an `InvalidArgumentException` that names the field. Floats are sent in their shortest
 exact form whatever `serialize_precision` is set to.
+
+### Receive email
+
+Use `recipient`, `domain_id` or `query` to filter a page of messages. Fetch the detail to read the body and
+attachment metadata. Downloads return the original bytes as a PHP string. Treat message bodies and attachments
+as untrusted input.
+
+```php
+$page = $isent->receivedEmails->list(['recipient' => 'help@example.com', 'limit' => 10]);
+foreach ($page->data as $summary) {
+    $message = $isent->receivedEmails->get($summary->id);
+    foreach ($message->attachments as $attachment) {
+        if ($attachment->available && $attachment->id !== null) {
+            $bytes = $isent->receivedEmails->attachments->download($message->id, $attachment->id);
+        }
+    }
+}
+```
+
+### Simulate email
+
+Use a test key without a domain restriction to preview a message and its unsigned sample event without delivering email.
+
+```php
+$sample = $isent->emails->simulate([
+    'from' => 'hello@example.com',
+    'to' => 'amira@example.com',
+    'subject' => 'Welcome',
+    'text' => 'Thanks for signing up.',
+    'event' => 'email.delivered',
+]);
+echo $sample->preview->text, PHP_EOL, $sample->event->type;
+```
 
 ### Response headers
 
@@ -210,7 +243,7 @@ if ($page->hasMore) {
 }
 ```
 
-`iterate()` exists on `emails`, `contacts`, `broadcasts`, `suppressions` and `webhooks->deliveries`.
+`iterate()` exists on `emails`, `receivedEmails`, `contacts`, `broadcasts`, `suppressions` and `webhooks->deliveries`.
 
 ## Attachments
 

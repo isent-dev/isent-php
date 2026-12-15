@@ -122,7 +122,9 @@ final class Spec
             'array' => [self::sample(self::arr($schema['items'] ?? null))],
             'object' => isset($schema['properties'])
                 ? array_map(static fn(mixed $p): mixed => self::sample(self::arr($p)), self::arr($schema['properties']))
-                : ['snake_key' => 'a', 'camelKey' => 2],
+                : (\is_array($schema['additionalProperties'] ?? null) && ($schema['additionalProperties']['type'] ?? null) === 'string'
+                    ? ['X-Value' => 'a']
+                    : ['snake_key' => 'a', 'camelKey' => 2]),
             default => null,
         };
     }

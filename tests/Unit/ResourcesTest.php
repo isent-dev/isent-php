@@ -9,27 +9,34 @@ use Isent\Model;
 use Isent\Model\Collection;
 use Isent\Tests\Support\Spec;
 use Isent\Tests\Support\TestCase;
+use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Every operation: the method, path, query and body sent, and the typed object returned.
+ * Every operation: the method, path, query and body sent, and the typed object or raw bytes returned.
  */
 final class ResourcesTest extends TestCase
 {
     /**
-     * @return iterable<string, array{string, \Closure(Client): mixed, string, string, mixed, string, class-string}>
+     * @return iterable<string, array{string, \Closure(Client): mixed, string, string, mixed, string, class-string|null}>
      */
     public static function operations(): iterable
     {
         // operationId => [call, method, path (with query), body, response schema, class]
         $email = ['from' => 'Acme <hello@mail.acme.com>', 'to' => ['amira@example.com'], 'subject' => 'Hi', 'html' => '<p>Hi</p>'];
+        $sandbox = $email + ['event' => 'email.bounced', 'variables' => ['firstName' => 'Amira']];
 
         yield 'emails.send' => ['emails.send', static fn(Client $c) => $c->emails->send($email), 'POST', '/emails', $email, 'SendEmailResponse', Model\SendEmailResponse::class];
+        yield 'emails.simulate' => ['emails.simulate', static fn(Client $c) => $c->emails->simulate($sandbox), 'POST', '/sandbox/emails', $sandbox, 'SandboxEmail', Model\SandboxEmail::class];
         yield 'emails.batch' => ['emails.batch', static fn(Client $c) => $c->emails->batch([$email, $email]), 'POST', '/emails/batch', [$email, $email], 'SendBatchResponse', Model\SendBatchResponse::class];
         yield 'emails.list' => ['emails.list', static fn(Client $c) => $c->emails->list(['limit' => 10, 'after' => 'em_1']), 'GET', '/emails?limit=10&after=em_1', null, 'EmailList', Model\Email::class];
         yield 'emails.get' => ['emails.get', static fn(Client $c) => $c->emails->get('em_1'), 'GET', '/emails/em_1', null, 'EmailDetail', Model\EmailDetail::class];
         yield 'emails.update' => ['emails.update', static fn(Client $c) => $c->emails->update('em_1', ['scheduled_at' => 'in 1 hour']), 'PATCH', '/emails/em_1', ['scheduled_at' => 'in 1 hour'], 'Email', Model\Email::class];
         yield 'emails.cancel' => ['emails.cancel', static fn(Client $c) => $c->emails->cancel('em_1'), 'POST', '/emails/em_1/cancel', null, 'Email', Model\Email::class];
+
+        yield 'receivedEmails.list' => ['receivedEmails.list', static fn(Client $c) => $c->receivedEmails->list(['limit' => 2, 'after' => 'em_1', 'recipient' => 'support+orders@example.com', 'domain_id' => 'dom_1', 'query' => 'order #2']), 'GET', '/received-emails?limit=2&after=em_1&recipient=support%2Borders%40example.com&domain_id=dom_1&query=order%20%232', null, 'ReceivedEmailList', Model\ReceivedEmail::class];
+        yield 'receivedEmails.get' => ['receivedEmails.get', static fn(Client $c) => $c->receivedEmails->get('em/2'), 'GET', '/received-emails/em%2F2', null, 'ReceivedEmailDetail', Model\ReceivedEmailDetail::class];
+        yield 'receivedEmails.attachments.download' => ['receivedEmails.attachments.download', static fn(Client $c) => $c->receivedEmails->attachments->download('em/2', 'att/1?#'), 'GET', '/received-emails/em%2F2/attachments/att%2F1%3F%23', null, 'AttachmentDownload', null];
 
         yield 'domains.list' => ['domains.list', static fn(Client $c) => $c->domains->list(), 'GET', '/domains', null, 'DomainList', Model\Domain::class];
         yield 'domains.create' => ['domains.create', static fn(Client $c) => $c->domains->create(['name' => 'mail.acme.com', 'region' => 'us-east-1', 'open_tracking' => true, 'tls' => 'opportunistic']), 'POST', '/domains', ['name' => 'mail.acme.com', 'region' => 'us-east-1', 'open_tracking' => true, 'tls' => 'opportunistic'], 'Domain', Model\Domain::class];
@@ -99,15 +106,21 @@ final class ResourcesTest extends TestCase
 
     /**
      * @param \Closure(Client): mixed $call
-     * @param class-string $class
+     * @param class-string|null $class Null for a binary response.
      */
     #[DataProvider('operations')]
-    public function testOperation(string $operationId, \Closure $call, string $method, string $path, mixed $body, string $schema, string $class): void
+    public function testOperation(string $operationId, \Closure $call, string $method, string $path, mixed $body, string $schema, ?string $class): void
     {
         $operation = Spec::operations()[$operationId];
         $status = (int) array_key_first(array_filter(Spec::arr($operation['operation']['responses']), static fn(int|string $code): bool => (int) $code < 300, \ARRAY_FILTER_USE_KEY));
-        $sample = self::sample($schema);
-        $client = $this->client(self::json($status, $sample, ['x-request-id' => 'req_1']));
+        if ($class === null) {
+            self::assertSame('binary', Spec::schema($schema)['format']);
+            $sample = "\x00\xff\r\n\x00";
+            $client = $this->client(new Response($status, ['content-type' => 'application/octet-stream'], $sample));
+        } else {
+            $sample = self::sample($schema);
+            $client = $this->client(self::json($status, $sample, ['x-request-id' => 'req_1']));
+        }
 
         $result = $call($client);
 
@@ -126,6 +139,12 @@ final class ResourcesTest extends TestCase
         $idempotent = \in_array($operationId, ['emails.send', 'emails.batch', 'events.send'], true);
         self::assertSame($idempotent, $request->hasHeader('idempotency-key'), 'Idempotency-Key only on idempotent sends');
 
+        if ($class === null) {
+            self::assertSame('application/octet-stream', $request->getHeaderLine('accept'));
+            self::assertSame($sample, $result);
+
+            return;
+        }
         self::assertTrue($result instanceof Model\Model || $result instanceof Collection);
         if (str_ends_with($schema, 'List')) {
             self::assertInstanceOf(Collection::class, $result);

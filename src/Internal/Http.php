@@ -16,7 +16,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 
 /**
- * Builds, sends and retries requests, and turns answers into decoded JSON or an exception.
+ * Builds, sends and retries requests, and turns answers into decoded JSON, raw bytes or an exception.
  *
  * Retries: only GETs and requests carrying an Idempotency-Key, on 429, 5xx (not 501) and network errors or timeouts,
  * up to maxRetries times. `retry-after` (seconds or an HTTP date) is honoured, but a wait over 60 s is not made:
@@ -81,6 +81,27 @@ final class Http
      */
     public function request(string $method, string $path, array $query = [], mixed $body = null, bool $idempotent = false, array $options = []): array
     {
+        return self::success($this->send($method, $path, $query, $body, $idempotent, $options, 'application/json'));
+    }
+
+    /**
+     * Preserves every byte of successful downloads. Failures use the normal JSON error and retry handling.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function download(string $path, array $options = []): string
+    {
+        $response = $this->send('GET', $path, [], null, false, $options, 'application/octet-stream');
+
+        return (string) $response->getBody();
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     * @param array<string, mixed> $options
+     */
+    private function send(string $method, string $path, array $query, mixed $body, bool $idempotent, array $options, string $accept): ResponseInterface
+    {
         $options = self::options($options);
         $extra = $options['headers'];
         $key = null;
@@ -93,7 +114,7 @@ final class Http
         unset($extra['idempotency-key']);
         $defaults = self::lower($this->headers);
         unset($defaults['idempotency-key']);
-        $headers = ['accept' => 'application/json', 'user-agent' => 'isent-php/' . Client::VERSION];
+        $headers = ['accept' => $accept, 'user-agent' => 'isent-php/' . Client::VERSION];
         foreach ([...$defaults, ...$extra] as $name => $value) {
             $headers[$name] = $value;
         }
@@ -127,7 +148,7 @@ final class Http
 
             $status = $response->getStatusCode();
             if ($status >= 200 && $status < 300) {
-                return self::success($response);
+                return $response;
             }
             $error = self::apiError($response);
             $transient = $status === 429 || ($status >= 500 && $status !== 501);
