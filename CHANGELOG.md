@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/isent-dev/isent-php/compare/v1.0.1...v1.1.0) (2026-12-15)
+
+
+### Features
+
+* support received email and sandbox simulations ([#5](https://github.com/isent-dev/isent-php/issues/5)) ([8faebaf](https://github.com/isent-dev/isent-php/commit/8faebafb9364f320d71ed1b22768514a07333ec4))
+
 ## [1.0.1](https://github.com/isent-dev/isent-php/compare/v1.0.0...v1.0.1) (2026-12-15)
 
 
