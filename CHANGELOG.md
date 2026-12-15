@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/isent-dev/isent-php/compare/v1.1.0...v1.2.0) (2026-12-15)
+
+
+### Features
+
+* support inline email attachments ([#7](https://github.com/isent-dev/isent-php/issues/7)) ([b388146](https://github.com/isent-dev/isent-php/commit/b388146da4358ae45b7cf52144ffcfb6b8bbd40b))
+
 ## [1.1.0](https://github.com/isent-dev/isent-php/compare/v1.0.1...v1.1.0) (2026-12-15)
 
 
