@@ -107,7 +107,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/smoke-bundle"
           jq -n --arg v "$version" --arg ref "$tag_ref" --arg sha "$tag_sha"             '{source: "registry", version: $v, tagRef: $ref, tagSha: $sha}' > "$RUNNER_TEMP/smoke-bundle/meta.json"
           printf 'VERSION=%s\nTAG_REF=%s\nTAG_SHA=%s\n' "$version" "$tag_ref" "$tag_sha" >> "$GITHUB_ENV"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: "8.2"
           coverage: none
@@ -180,7 +180,7 @@ jobs:
             exit 1
           fi
           jq -n --arg sha "$head_sha" '{source: "repo", headSha: $sha}' > "$RUNNER_TEMP/smoke-bundle/meta.json"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: "8.2"
           coverage: none
